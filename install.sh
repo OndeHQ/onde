@@ -48,7 +48,18 @@ resolve_version() {
 
 PLATFORM="$(detect_platform)"
 TAG="$(resolve_version "$VERSION")"
-FILENAME="onde-${TAG}-${PLATFORM}.tar.gz"
+IS_WINDOWS=false
+TMPFILE="/tmp/onde-install"
+
+if [ "${PLATFORM%%-*}" = "windows" ]; then
+    IS_WINDOWS=true
+    FILENAME="onde-${TAG}-${PLATFORM}.zip"
+    TMPFILE="/tmp/onde-install.zip"
+else
+    FILENAME="onde-${TAG}-${PLATFORM}.tar.gz"
+    TMPFILE="/tmp/onde-install.tar.gz"
+fi
+
 DOWNLOAD_URL="${GITHUB}/releases/download/${TAG}/${FILENAME}"
 
 mkdir -p "$INSTALL_DIR"
@@ -57,20 +68,29 @@ echo "Installing onde ${TAG} for ${PLATFORM}..."
 echo "Downloading from ${DOWNLOAD_URL}"
 
 if command -v curl &>/dev/null; then
-    curl -fSL "$DOWNLOAD_URL" -o /tmp/onde.tar.gz
+    curl -fSL "$DOWNLOAD_URL" -o "$TMPFILE"
 elif command -v wget &>/dev/null; then
-    wget -q "$DOWNLOAD_URL" -O /tmp/onde.tar.gz
+    wget -q "$DOWNLOAD_URL" -O "$TMPFILE"
 else
     echo "Error: curl or wget required" >&2
     exit 1
 fi
 
 echo "Extracting..."
-tar -xzf /tmp/onde.tar.gz -C "$INSTALL_DIR"
-rm -f /tmp/onde.tar.gz
+if [ "$IS_WINDOWS" = true ]; then
+    unzip -o "$TMPFILE" -d "$INSTALL_DIR" onde.exe 2>/dev/null || unzip -o "$TMPFILE" -d "$INSTALL_DIR"
+else
+    tar -xzf "$TMPFILE" -C "$INSTALL_DIR"
+fi
+rm -f "$TMPFILE"
+
+BINARY="onde"
+if [ "$IS_WINDOWS" = true ]; then
+    BINARY="onde.exe"
+fi
 
 echo ""
-echo "onde ${TAG} installed to ${INSTALL_DIR}/onde"
+echo "onde ${TAG} installed to ${INSTALL_DIR}/${BINARY}"
 echo ""
 echo "Add to your PATH:"
 echo "  export PATH=\"${INSTALL_DIR}:\$PATH\""
