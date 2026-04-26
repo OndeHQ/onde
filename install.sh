@@ -28,13 +28,32 @@ detect_platform() {
     echo "${os}-${arch}"
 }
 
+# Resolve "latest" to actual tag via GitHub API
+resolve_version() {
+    local ver="$1"
+    if [ "$ver" = "latest" ]; then
+        local tag
+        tag=$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/latest" \
+            | grep '"tag_name"' \
+            | sed -E 's/.*"([^"]+)".*/\1/')
+        if [ -z "$tag" ]; then
+            echo "Failed to resolve latest release tag" >&2
+            exit 1
+        fi
+        echo "$tag"
+    else
+        echo "$ver"
+    fi
+}
+
 PLATFORM="$(detect_platform)"
-FILENAME="onde-${VERSION}-${PLATFORM}.tar.gz"
-DOWNLOAD_URL="${GITHUB}/releases/download/${VERSION}/${FILENAME}"
+TAG="$(resolve_version "$VERSION")"
+FILENAME="onde-${TAG}-${PLATFORM}.tar.gz"
+DOWNLOAD_URL="${GITHUB}/releases/download/${TAG}/${FILENAME}"
 
 mkdir -p "$INSTALL_DIR"
 
-echo "Installing onde ${VERSION} for ${PLATFORM}..."
+echo "Installing onde ${TAG} for ${PLATFORM}..."
 echo "Downloading from ${DOWNLOAD_URL}"
 
 if command -v curl &>/dev/null; then
@@ -51,7 +70,7 @@ tar -xzf /tmp/onde.tar.gz -C "$INSTALL_DIR"
 rm -f /tmp/onde.tar.gz
 
 echo ""
-echo "onde installed to ${INSTALL_DIR}/onde"
+echo "onde ${TAG} installed to ${INSTALL_DIR}/onde"
 echo ""
 echo "Add to your PATH:"
 echo "  export PATH=\"${INSTALL_DIR}:\$PATH\""
